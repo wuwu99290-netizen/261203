@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101f29">
-<title>紀元沙盒 · 世界書</title>
+<title>紀元沙盒 · 科技與疆域</title>
 <style>
 :root{color-scheme:dark;--paper:#12232e;--panel:#172b38;--line:#324650;--fg:#edf2ec;--muted:#adc1c5;--mint:#a9e3ca;--ink:#122c24;--gold:#efc777;--red:#f0a399;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 *{box-sizing:border-box}
@@ -26,7 +26,7 @@ button:hover{background:#2b4654}button:focus-visible,select:focus-visible{outlin
 .map-controls>*{pointer-events:auto}.map-controls button,.map-controls select{font-size:12px;box-shadow:0 4px 12px #06161b55}
 .zoom{display:flex;gap:3px}.zoom button{min-width:39px;padding:0 8px}
 select{height:40px;color:var(--fg);background:#203744;border:1px solid var(--line);border-radius:8px;padding:0 8px}
-#mini{width:145px;height:73px;display:block;border:1px solid #54717b;border-radius:8px;background:#132f3c;touch-action:none;cursor:pointer}
+#mini{width:145px;height:91px;display:block;border:1px solid #54717b;border-radius:8px;background:#132f3c;touch-action:none;cursor:pointer}
 #legend{max-width:148px;font-size:11px;color:var(--muted);background:#12232eda;border:1px solid var(--line);border-radius:7px;padding:6px 8px;line-height:1.45}
 .card{border:1px solid var(--line);background:#12232ef5;box-shadow:0 10px 34px #06161b77;border-radius:14px}
 #side{position:absolute;right:12px;top:12px;width:300px;max-width:calc(100% - 24px);max-height:calc(100% - 110px);display:flex;flex-direction:column}
@@ -56,6 +56,10 @@ dialog{width:min(420px,calc(100% - 24px));color:var(--fg);border:1px solid var(-
 .world-rule p{margin:2px 0 0;font-size:12px}
 .world-rule input{width:22px;height:22px;flex:none;accent-color:var(--mint);cursor:pointer}
 @media(max-width:450px){.scenario-option{display:block;padding:5px 8px}.scenario-option small{display:block;margin-top:2px}.tools button{min-width:0;padding:0 3px;font-size:11px}.tools #menuBtn{flex:1.55}.title h1{letter-spacing:.05em}}
+.research-item{justify-content:space-between;align-items:flex-start;white-space:normal}
+.research-item span{min-width:0}.research-item span small{display:block}
+.research-item>small{max-width:47%;text-align:right;white-space:normal}
+.research details summary{cursor:pointer;color:var(--mint);font-size:12px;margin:8px 0}
 </style>
 </head>
 <body>
@@ -73,7 +77,7 @@ dialog{width:min(420px,calc(100% - 24px));color:var(--fg);border:1px solid var(-
     <div class="map-controls">
       <div class="zoom"><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">＋</button><button id="fit">全圖</button></div>
       <select id="layer" aria-label="地图图层"><option value="political">领土</option><option value="blocs">同盟</option><option value="terrain">地形</option><option value="resources">矿脉</option><option value="culture">文化</option><option value="languages">语言</option></select>
-      <canvas id="mini" width="192" height="96" aria-label="小地图"></canvas>
+      <canvas id="mini" width="192" height="120" aria-label="小地图"></canvas>
       <div id="legend">拖动平移 · 双指缩放</div>
     </div>
     <aside class="card" id="side" aria-label="文明资料">
@@ -110,7 +114,7 @@ dialog{width:min(420px,calc(100% - 24px));color:var(--fg);border:1px solid var(-
       <p id="newPrompt" role="status"></p>
     </div>
   </div>
-  <p>海岸線來自 Natural Earth。疆域依城鎮勢力近似呈現，開局後自由演化。</p>
+  <p>海岸線來自 Natural Earth。開局疆域採用概略歷史分區，攻下城鎮會接管所屬地區，開局後自由演化。</p>
 </dialog>
 <dialog id="worldBook" aria-labelledby="worldBookTitle">
   <div class="dialog-head"><h2 id="worldBookTitle">世界書</h2><button id="closeWorldBook">返回</button></div>
@@ -127,13 +131,15 @@ dialog{width:min(420px,calc(100% - 24px));color:var(--fg);border:1px solid var(-
 <script>
 'use strict';
 (() => {
-const W = 960, H = 480, N = W * H;
+const W = 1280, H = 800, N = W * H;
+const MASK_W = 960, MASK_H = 480;
+const MAP_SCALE = Math.sqrt(W*H/(MASK_W*MASK_H));
 const T = {sea:0, shoal:1, grass:2, forest:3, desert:4, mountain:5, snow:6, lava:7, ash:8};
 const terrainNames = ['深海','浅海','平原','森林','沙漠','山脉','冻土','熔岩','辐射废土'];
 const yields = [0,0,1.25,1,.46,.55,.43,0,.1];
 const eraNames = ['原始部落','冷兵器帝国','工业火药','现代战争','近未来星际'];
 const eraWeapons = ['石矛','强弓','火炮','装甲部队','机甲'];
-const eraCost = [72,118,175,258];
+
 const weatherNames = ['晴朗','及时雨','干旱','暴雪','核冬天'];
 const seasons = ['春','夏','秋','冬'];
 const palettes = ['#f0b86a','#ee8b80','#9bdc9d','#87bdf0','#dbabeb','#f4d884','#7cd8dc','#d699b9','#b1d18a','#eec597'];
@@ -287,6 +293,193 @@ const historicalScenarios = {
   }
 };
 
+// Approximate opening control areas in geographic coordinates. Neutral areas
+// outside the depicted factions intentionally remain unassigned.
+const openingBorders = {
+  sengoku: {
+    oda:[[[136.45,35.40],[136.92,35.56],[137.11,35.37],[137.08,35.13],[136.94,34.87],[136.41,34.85]]],
+    imagawa:[[[136.94,34.87],[137.08,35.13],[137.11,35.37],[137.48,35.40],[138.12,35.23],[138.72,35.24],[138.72,34.84],[137.22,34.46]]],
+    takeda:[[[137.44,35.42],[137.82,36.76],[138.53,36.85],[139.11,36.54],[139.04,35.96],[139.03,35.45],[138.72,35.24],[138.12,35.23]]],
+    uesugi:[[[137.15,36.93],[137.82,36.76],[138.53,36.85],[139.11,36.54],[139.62,37.09],[139.72,38.10],[139.02,38.66],[137.76,37.88]]],
+    hojo:[[[138.72,34.74],[138.72,35.24],[139.03,35.45],[139.04,35.96],[139.11,36.54],[139.94,36.47],[140.91,36.52],[140.95,35.28],[140.32,34.83]]],
+    mori:[[[130.89,33.96],[131.26,34.83],[132.87,35.67],[133.44,35.35],[133.28,34.27],[132.44,33.88]]],
+    shimazu:[[[129.70,30.87],[129.84,32.45],[130.52,32.47],[131.27,32.07],[131.66,31.43],[130.75,30.76]]],
+    miyoshi:[[[133.92,33.45],[134.09,34.4],[134.82,34.64],[134.95,35.30],[135.80,35.47],[136.18,34.77],[135.66,33.80],[134.27,33.28]]],
+    otomo:[[[130.60,32.53],[130.69,33.54],[131.90,33.92],[132.23,33.06],[131.84,32.51]]],
+    date:[[[139.72,38.10],[140.00,38.63],[141.36,38.43],[141.38,37.00],[140.64,37.16],[139.62,37.09]]]
+  },
+  han: {
+    cao:[[[108.8,33.2],[110.5,36.6],[113.4,36.0],[115.25,36.08],[116.4,36.61],[119.9,36.45],[121.0,35.4],[119.83,32.16],[117.3,32.23],[115.7,32.55],[113.3,32.91],[111.1,33.38]]],
+    yuan:[[[109.1,39.2],[113.1,42.3],[117.6,42.9],[122.6,40.8],[120.2,38.35],[119.9,36.45],[116.4,36.61],[115.25,36.08],[113.4,36.0],[110.5,36.6]]],
+    sun:[[[115.7,32.55],[117.3,32.23],[119.83,32.16],[121.6,33.0],[122.9,30.1],[121.0,26.5],[118.0,25.9],[115.9,26.74],[114.8,29.0]]],
+    biao:[[[108.4,32.0],[111.1,33.38],[113.3,32.91],[115.7,32.55],[114.8,29.0],[115.9,26.74],[113.7,25.0],[110.5,25.5],[108.6,27.1]]],
+    zhang:[[[104.7,33.61],[105.7,34.2],[108.8,33.2],[111.1,33.38],[108.4,32.0],[106.3,31.45],[104.4,32.1]]],
+    liu:[[[99.9,31.5],[104.4,32.1],[106.3,31.45],[108.4,32.0],[108.6,27.1],[110.5,25.5],[106.7,25.4],[102.3,25.7],[99.4,28.3]]],
+    ma:[[[102.0,34.15],[103.2,39.5],[109.1,39.2],[110.5,36.6],[108.8,33.2],[105.7,34.2],[104.7,33.61]]],
+    shi:[[[104.4,23.6],[106.7,25.4],[110.5,25.5],[113.7,25.0],[115.9,26.74],[118.0,25.9],[117.0,22.7],[111.7,20.5],[107.3,20.5]]]
+  },
+  civilwar: {
+    union:[[[-106,49],[-95,49],[-89.6,47.95],[-84.9,46.78],[-83.07,42.31],[-79.0,43.40],[-74.69,45],[-71.5,45],[-69.2,47.46],[-67.0,47.0],[-66.60,44.5],[-65,37.0],[-75.8,37.0],[-76.9,38.80],[-77.20,38.87],[-77.52,39.22],[-78.02,39.35],[-79.47,39.20],[-80.8,38.3],[-82.6,36.62],[-86.6,36.62],[-89.15,36.50],[-94.56,36.50],[-97.2,37.0],[-105,37.0]]],
+    conf:[[[-106.5,31.78],[-105.0,32.0],[-103.06,32.0],[-103.05,36.44],[-104.6,36.48],[-100,36.48],[-94.56,36.50],[-89.15,36.50],[-86.6,36.62],[-82.6,36.62],[-80.8,38.3],[-79.47,39.20],[-78.02,39.35],[-77.52,39.22],[-77.20,38.87],[-76.9,38.80],[-75.8,37.0],[-65,37.0],[-65,24.1],[-81.8,24.1],[-97.14,25.96],[-100.0,28.21],[-101.4,29.75],[-104.5,30.0]]]
+  },
+  crusade: {
+    crusaders:[[[29.22,40.67],[29.38,40.94],[29.54,40.90],[29.62,40.69],[29.39,40.59]]],
+    byz:[[[18.6,36.3],[19.5,42.4],[23.0,43.5],[27.7,42.5],[31.3,41.3],[32.1,40.85],[29.61,40.85],[29.22,40.67],[27,39.4],[26.4,37.0]]],
+    rum:[[[26.1,35.7],[29.22,40.67],[29.39,40.59],[29.62,40.69],[29.61,40.85],[32.1,40.85],[35.2,40.8],[37.2,38.0],[35.9,36.5],[32.7,35.7]]],
+    antioch:[[[34.9,35.1],[35.9,36.5],[36.16,37.0],[36.89,36.91],[36.72,36.32],[36.53,35.7],[35.55,35.2]]],
+    aleppo:[[[36.53,35.7],[36.72,36.32],[36.89,36.91],[38.0,37.28],[40.25,36.9],[40.0,35.36],[37.8,35.25]]],
+    damascus:[[[35.3,32.3],[35.1,34.75],[35.55,35.2],[36.53,35.7],[37.8,35.25],[39.5,34.2],[38.6,32.5],[36.4,31.9]]],
+    fatimid:[[[23.3,25.7],[25.0,31.5],[34.48,31.95],[34.83,31.61],[34.79,30.95],[35.6,29.45],[34.5,25.0]]],
+    jerusalem:[[[34.79,30.95],[34.83,31.61],[34.48,31.95],[35.3,32.3],[36.4,31.9],[35.76,31.0],[35.6,29.45]]]
+  },
+  mongol: {
+    mongol:[[[23.8,52.5],[24.73,53.1],[27.0,53.8],[30.4,53.7],[33.1,52.8],[44.6,54.2],[49.0,42.0],[42.0,41.1],[34.5,44.5],[28.5,45.1],[25.1,47.7],[23.58,48.5],[23.28,49.52],[23.18,50.44]]],
+    poland:[[[14.5,50.7],[14.7,53.97],[18.3,54.85],[23.8,52.5],[23.18,50.44],[23.28,49.52],[20.1,49.15],[18.5,49.85],[16.55,50.15]]],
+    hungary:[[[15.9,46.32],[17.0,48.15],[18.5,49.85],[20.1,49.15],[23.28,49.52],[23.58,48.5],[25.1,47.7],[26.1,45.9],[24.65,44.3],[22.88,44.37],[19.5,44.83],[17.34,45.51]]],
+    bohemia:[[[11.99,49.1],[12.07,50.5],[14.5,50.7],[16.55,50.15],[18.5,49.85],[17.0,48.15],[15.69,48.56],[13.8,48.65]]],
+    austria:[[[11.3,46.5],[13.8,48.65],[15.69,48.56],[17,48.15],[15.9,46.32],[14.21,45.8],[12.2,46.15]]],
+    bulgaria:[[[21.65,41.5],[22.88,44.37],[24.65,44.3],[26.5,44.8],[29.4,44.3],[29.6,41.65],[26.0,40.9]]],
+    tver:[[[25.8,55.0],[28.1,59.3],[37.4,59.4],[37.1,54.3],[33.1,52.8],[30.4,53.7],[27.0,53.8]]],
+    serbia:[[[17.7,41.85],[18.0,43.7],[19.5,44.83],[22.88,44.37],[21.65,41.5],[19.5,40.9]]]
+  },
+  ww1: {
+    fr:[[[-5.8,43.17],[-1.76,43.35],[0.0,42.7],[3.2,42.42],[7.6,43.72],[7.0,45.8],[6.2,46.3],[7.5,47.53],[6.91,47.67],[6.67,48.4],[6.15,49.1],[5.88,49.5],[4.82,49.97],[4.16,49.94],[3.1,50.78],[2.56,51.10],[-6.0,51.2]]],
+    de:[[[5.87,50.75],[6.4,51.9],[7.03,52.17],[7.2,53.6],[8.1,55.07],[9.5,55.09],[13,55.5],[18.5,55.35],[22.9,56.0],[23.0,53.9],[20.7,53.35],[19.2,53.5],[18.4,52.8],[18.2,51.23],[17.65,50.13],[15.0,50.96],[12.07,50.47],[12.62,49.0],[13.8,48.65],[13.03,47.55],[10.1,47.25],[8.5,47.8],[7.5,47.53],[6.91,47.67],[6.67,48.4],[6.15,49.1],[5.88,49.5]]],
+    ah:[[[9.55,46.3],[10.1,47.25],[13.03,47.55],[13.8,48.65],[12.62,49.0],[12.07,50.47],[15.0,50.96],[17.65,50.13],[18.2,51.23],[22.0,50.8],[25.9,50.1],[26.3,47.87],[25.85,46.5],[26.6,45.56],[24.1,45.15],[22.56,44.68],[20.37,44.9],[18.6,45.1],[16.1,43.0],[13.0,44.9],[12.38,46.25],[10.5,46.6]]],
+    ru:[[[23.0,53.9],[22.9,56.0],[20.5,56.1],[23,60.8],[48,61],[48,45.7],[31.5,44.5],[29.6,45.5],[28.2,45.45],[26.3,47.87],[25.9,50.1],[22.0,50.8],[18.2,51.23],[18.4,52.8],[19.2,53.5],[20.7,53.35]]],
+    be:[[[2.56,51.10],[3.1,50.78],[4.16,49.94],[4.82,49.97],[5.88,49.5],[6.35,50.13],[5.87,50.75],[5.73,51.17],[4.75,51.45],[3.33,51.36]]],
+    nl:[[[3.33,51.36],[4.75,51.45],[5.73,51.17],[5.87,50.75],[6.4,51.9],[7.03,52.17],[7.2,53.6],[4.5,54.07],[3.3,52.87]]],
+    it:[[[7.6,43.72],[7.0,45.8],[8.17,46.1],[9.55,46.3],[10.5,46.6],[12.38,46.25],[13.0,44.9],[16.0,44.6],[19,40.1],[16.4,36.0],[8,36.1],[7.5,40.3]]],
+    ch:[[[6.2,46.3],[7.0,45.8],[8.17,46.1],[9.55,46.3],[10.1,47.25],[8.5,47.8],[7.5,47.53]]],
+    sr:[[[18.39,42.1],[18.6,45.1],[20.37,44.9],[22.56,44.68],[22.99,42.1],[21.15,41.15]]],
+    uk:[[[-8.0,54.6],[-5.6,55.25],[-5.70,56.0],[-8.0,62.2],[3,61.2],[2.65,49.95],[-7.4,49.95]]]
+  },
+  ww2: {
+    pl:[[[15.01,51.13],[15.35,52.3],[16.02,53.16],[17.46,53.55],[18.4,54.83],[19.37,54.39],[20.14,53.63],[22.81,54.43],[24.25,54.4],[26.78,55.69],[28.0,54.9],[27.56,53.74],[27.27,51.58],[27.66,50.77],[26.15,49.62],[26.62,48.47],[24.82,47.88],[22.86,48.37],[20.03,49.19],[18.9,49.45],[18.06,50.15],[16.48,50.23]]],
+    de:[[[5.87,50.75],[6.4,51.9],[7.03,52.17],[7.2,53.6],[8.1,55.07],[9.5,55.09],[14.30,54.5],[17.9,55.2],[22.89,55.60],[22.81,54.43],[20.14,53.63],[19.37,54.39],[18.4,54.83],[17.46,53.55],[16.02,53.16],[15.35,52.3],[15.01,51.13],[16.48,50.23],[18.06,50.15],[18.9,49.45],[17.1,48.08],[16.48,47.03],[14.2,46.45],[12.1,46.86],[10.1,47.25],[8.5,47.8],[7.55,47.59],[7.63,48.10],[8.2,48.97],[7.56,49.05],[6.38,49.46],[6.26,50.13]]],
+    ussr:[[[28.0,54.90],[26.78,55.69],[29.67,56.1],[28.0,57.4],[29.82,59.5],[40.0,61.5],[49.0,45.5],[29.6,45.5],[28.2,45.45],[28.80,46.66],[27.89,48.43],[26.62,48.47],[26.15,49.62],[27.66,50.77],[27.27,51.58],[27.56,53.74]]],
+    ro:[[[20.5,45.8],[22.86,48.37],[24.82,47.88],[26.62,48.47],[27.89,48.43],[28.8,46.66],[28.2,45.45],[29.6,45.5],[29.4,43.65],[26.25,43.65],[24.43,43.77],[22.56,44.68]]],
+    it:[[[7.6,43.72],[7.0,45.8],[8.17,46.1],[9.55,46.3],[10.1,47.25],[12.1,46.86],[14.2,46.45],[14.9,44.3],[18.65,40.1],[16.4,36.0],[8,36.1],[7.5,40.3]]]
+  },
+  coldwar: {
+    us:[[[-125,48.5],[-123,49],[-95.1,49],[-89.6,47.9],[-84.8,46.8],[-83,42.4],[-78.9,43.3],[-75.1,45.0],[-71.5,45.1],[-69.1,47.5],[-65,46.4],[-65,24],[-81,22.5],[-96.5,25.9],[-98.4,26.1],[-99.5,27.55],[-103,29],[-106.5,31.78],[-111,31.33],[-117.1,32.54],[-125,31.5]]],
+    ussr:[[[20.8,54.8],[22.8,54.4],[23.8,53.7],[23.96,52.6],[23.16,52.1],[23.9,51.6],[24.1,50.6],[22.7,49.4],[22.15,48.4],[23.0,48.05],[26.5,48.2],[28.1,46.5],[28.2,45.45],[31.5,44.0],[36,43.0],[37.6,43.5],[44.8,41.3],[48.3,38.4],[54.7,37.1],[59.4,37.9],[62.6,35.8],[65.0,37.3],[71.6,36.9],[74.9,40.0],[79.5,42.5],[80.5,45.0],[87,49.2],[95,50.1],[101.5,51.1],[109,50.25],[116.5,49.85],[119.7,53.0],[126.0,52.6],[132.3,48.7],[130.6,42.5],[142,41],[163,50],[180,60],[180,82],[25,82],[30.9,69.6],[28.5,66.0],[30.1,63.7],[29.1,60.8],[27.2,59.4],[25.9,58.9],[23.4,58.7],[21.2,56.3]], [[-180,64],[-168,64],[-168,77],[-180,77]]],
+    west:[[[5.8,50.75],[6.4,51.9],[7.03,52.17],[7.2,53.6],[8.1,55.07],[9.5,55.09],[11.2,54.55],[10.8,53.32],[11.55,53.11],[11.55,52.45],[11.05,52.1],[10.1,51.3],[10.2,50.5],[11.25,50.4],[12.3,50.28],[12.1,49.7],[12.8,48.9],[13.15,48.59],[12.8,47.58],[10.1,47.25],[8.5,47.8],[7.55,47.59],[7.63,48.10],[8.2,48.97],[7.56,49.05],[6.38,49.46],[6.26,50.13]]],
+    east:[[[11.2,54.55],[13.8,55.02],[14.45,53.9],[14.25,52.95],[14.6,52.65],[14.72,52.08],[14.57,51.81],[14.96,51.0],[14.8,50.85],[12.3,50.28],[11.25,50.4],[10.2,50.5],[10.1,51.3],[11.05,52.1],[11.55,52.45],[11.55,53.11],[10.8,53.32]]],
+    pl:[[[14.45,53.9],[14.25,52.95],[14.6,52.65],[14.72,52.08],[14.57,51.81],[14.96,51.0],[14.8,50.85],[16.2,50.63],[16.75,50.1],[18.6,49.51],[19.8,49.22],[22.7,49.4],[24.1,50.6],[23.9,51.6],[23.16,52.1],[23.96,52.6],[23.8,53.7],[22.8,54.4],[20.8,54.8],[17.3,55.35]]],
+    cn:[[[73.9,39],[77,35.5],[80.1,32.7],[79.4,30.1],[82.1,30.3],[85.4,28.3],[88.9,27.9],[91.9,27.8],[93.9,28.0],[96.3,28.4],[98.7,27.6],[97.5,24.0],[99.1,21.9],[102,22.5],[104.2,22.7],[106.8,21.9],[110.9,18.0],[114,19.5],[123.1,25],[125,39],[130.6,42.5],[132.3,48.7],[126,52.6],[119.7,53.0],[116.5,49.85],[115.4,48.2],[119.4,47.8],[115.8,45.6],[111.8,44.9],[107.5,42.5],[101.6,42.5],[95.1,44.3],[91,45.0],[87,49.2],[84.9,47.1],[82,45.3],[78.8,41.8]]],
+    india:[[[67.1,24.1],[70.5,27.7],[73.9,30.0],[74.3,32.2],[76.8,34.5],[79.8,33.0],[79.4,30.1],[82.1,30.3],[84.1,29.1],[88.0,26.5],[88.9,27.9],[91.9,27.8],[93.9,28],[96.3,28.4],[97.2,27.2],[94.7,24.4],[92.7,23.8],[92.3,21.6],[91.4,24.8],[88.1,25.8],[88.0,21.2],[83,17.2],[80.2,8],[77,7.4],[72,17.0]]],
+    br:[[[-74.0,-8.7],[-70.2,-4.2],[-70.1,1.4],[-66.9,1.2],[-64.2,4.0],[-60.5,5.4],[-58.4,2.1],[-54.5,2.0],[-52.1,4.3],[-35,5],[-32,-9],[-43,-24],[-50,-34],[-53.3,-34.1],[-57.6,-30.1],[-54.4,-25.6],[-54.3,-24.1],[-57.6,-22.3],[-58.1,-19.5],[-60.0,-16.5],[-62.9,-15.0],[-65,-11.0],[-68.7,-11.1]]]
+  }
+};
+for(const key of ['be','nl','uk'])openingBorders.ww2[key]=openingBorders.ww1[key];
+openingBorders.ww2.fr=[[...openingBorders.ww1.fr[0].slice(0,7),[7.55,47.59],[7.63,48.10],[8.2,48.97],[7.56,49.05],[6.38,49.46],...openingBorders.ww1.fr[0].slice(13)]];
+openingBorders.coldwar.fr=openingBorders.ww2.fr;
+openingBorders.coldwar.uk=[[[-7.62,55.3],[-7.31,54.11],[-6.48,54.07],[-5.40,54.0],[-5.55,52],[-7.4,49.95],[3,49.95],[3,60.8],[-8.0,62.2],[-8.0,55.35]]];
+openingBorders.coldwar.us.push([[-180,52],[-141,52],[-141,70.5],[-180,73]], [[-161,18],[-154,18],[-154,23],[-161,23]]);
+
+const researchTree = [
+  [
+    {id:'farming',name:'農耕灌溉',cost:16,detail:'農產 +18%'},
+    {id:'writing',name:'文字與曆法',cost:19,detail:'科研 +10%'},
+    {id:'bronze',name:'冶金與鑄造',cost:23,detail:'開採鐵礦、提升早期軍隊攻擊',needs:'writing',material:'wood',amount:10}
+  ],[
+    {id:'workshop',name:'行會工坊',cost:33,detail:'木材 +25%、鐵礦 +30%',material:'iron',amount:8},
+    {id:'printing',name:'印刷與書院',cost:36,detail:'科研 +15%',material:'wood',amount:14},
+    {id:'steam',name:'蒸汽機',cost:45,detail:'開採石油、提高稅收',needs:'workshop',material:'iron',amount:12}
+  ],[
+    {id:'rail',name:'鐵路運輸',cost:51,detail:'陸軍行軍 +25%',material:'iron',amount:18},
+    {id:'powergrid',name:'電網與通訊',cost:58,detail:'科研 +12%、工業稅收提高'},
+    {id:'motor',name:'內燃機與裝甲',cost:67,detail:'使用石油組建裝甲部隊',needs:'powergrid',material:'oil',amount:12}
+  ],[
+    {id:'computing',name:'計算機與自動化',cost:79,detail:'科研 +18%'},
+    {id:'reactor',name:'反應爐與材料',cost:91,detail:'提高資源產出、開採鈾礦',material:'oil',amount:18},
+    {id:'orbital',name:'軌道工業',cost:108,detail:'解鎖近未來工程與機甲',needs:'computing',material:'uranium',amount:16}
+  ],[
+    {id:'ecology',name:'封閉生態農業',cost:128,detail:'農產 +22%',material:'wood',amount:30},
+    {id:'robotics',name:'自主工業',cost:141,detail:'鐵礦、石油與鈾礦 +35%'},
+    {id:'fusion',name:'聚變電網',cost:160,detail:'現代稅收 +22%',needs:'reactor',material:'uranium',amount:22}
+  ]
+];
+const researchById=new Map(researchTree.flat().map(project=>[project.id,project]));
+const stockLabels={wood:'木材',iron:'鐵礦',oil:'石油',uranium:'鈾礦'};
+
+function knows(n,id){return n.research?.done.includes(id)||false;}
+
+function setupResearch(n,legacyProgress=0){
+  n.research={done:researchTree.slice(0,n.era).flat().map(project=>project.id),active:null,
+    points:Math.max(0,Number(legacyProgress)||0),rate:0};
+}
+
+function readyProjects(n) {
+  return researchTree[n.era].filter(p=>!knows(n,p.id) && (!p.needs||knows(n,p.needs)));
+}
+
+function researchCost(n,project){
+  if(!project.material || (n[project.material]||0)>=project.amount)return project.cost;
+  return Math.ceil(project.cost*1.28);
+}
+
+function selectResearch(n,id) {
+  if(n.extinct || !readyProjects(n).some(p=>p.id===id))return;
+  n.research.active=id;
+  uiDirty=true;
+}
+
+function researchYear(n,list,trade,wartime) {
+  const r=n.research;
+  if(!rules.progression){r.rate=0;return;}
+  const ready=readyProjects(n);
+  if(!ready.length){r.rate=0;return;}
+  const next=ready.find(p=>p.id===r.active)||
+    ready.reduce((best,p)=>researchCost(n,p)<researchCost(n,best)?p:best);
+  r.active=next.id;
+  const urban=list.reduce((sum,c)=>sum+Math.sqrt(c.pop)*(.45+c.level*.18),0);
+  const ages=list.flatMap(c=>c.residents.filter(resident=>resident.age>=16));
+  const skill=ages.reduce((sum,resident)=>sum+resident.genes[1],0)/Math.max(1,ages.length);
+  let gain=1.1+Math.min(13,urban*.66)+Math.min(3,trade*.70)+Math.min(1.4,n.gold*.016);
+  gain*=cap(skill/100,.82,1.18);
+  if(n.culture===4)gain*=1.2;
+  if(n.faction)gain*=1.12;
+  if(bookEffect(n,'tech'))gain*=1.15;
+  if(knows(n,'writing'))gain*=1.1;
+  if(knows(n,'printing'))gain*=1.15;
+  if(knows(n,'powergrid'))gain*=1.12;
+  if(knows(n,'computing'))gain*=1.18;
+  if(n.food<6)gain*=.48;
+  gain*=1-Math.min(.28,wartime*.09);
+  if(n.stability<40)gain*=.82;
+  r.rate=gain;
+  r.points+=gain;
+  const cost=researchCost(n,next);
+  if(r.points<cost)return;
+  r.points-=cost;
+  if(cost===next.cost && next.material)n[next.material]-=next.amount;
+  r.done.push(next.id);r.active=null;
+  record(n.name+'完成「'+next.name+'」。'+next.detail+'。','era',capital(n));
+  if(n.era<4 && researchTree[n.era].every(p=>knows(n,p.id)))advance(n);
+}
+
+function renderResearch(n) {
+  if(n.extinct)return '';
+  const r=n.research, choices=readyProjects(n);
+  const active=choices.find(p=>p.id===r.active);
+  const stage=researchTree[n.era];
+  const goal=active?researchCost(n,active):null;
+  return '<section class="section research"><h3>科研與時代</h3>'+
+    '<p class="detail">'+(rules.progression?'每年研究 '+r.rate.toFixed(1)+' 點 · 累積 '+r.points.toFixed(1)+' 點':'世界書已暫停科研')+
+    (active?' · 目前投入 '+html(active.name):'')+'</p>'+
+    (goal?'<progress aria-label="目前研究進度" value="'+Math.min(r.points,goal)+'" max="'+goal+'"></progress>':'')+
+    stage.map(p=>{
+      const done=knows(n,p.id),locked=p.needs&&!knows(n,p.needs);
+      const status=done?'已完成':locked?'先完成 '+researchById.get(p.needs).name:
+        researchCost(n,p)+' 研究點'+(p.material?(n[p.material]>=p.amount?' · 耗用 '+p.amount+' '+stockLabels[p.material]:' · 缺'+stockLabels[p.material]+'，採用高成本替代方案'):'');
+      return '<button class="list-btn research-item" data-research="'+p.id+'" aria-pressed="'+(active?.id===p.id)+'" '+(done||locked?'disabled':'')+
+        '><span>'+html(p.name)+'<small>'+html(p.detail)+'</small></span><small>'+html(status)+'</small></button>';
+    }).join('')+
+    (n.era>0?'<details><summary>查看已掌握的技術</summary><p class="detail">'+html(r.done.map(id=>researchById.get(id)?.name).filter(Boolean).join('、'))+'</p></details>':'')+'</section>';
+}
+
 const classicScenarios = {
   rise:{name:'雙城紛爭',date:'沙盒',intro:'在歐洲從羅馬與多瑙河一帶起步。'},
   earth:{name:'全球沙盒',date:'沙盒',intro:'十個文明在地球各地發展。'},
@@ -300,7 +493,12 @@ let projection=null, chosenScenario='rise';
 const landMask = atob(document.getElementById('land-data').textContent.trim());
 const terrain = new Uint8Array(N), resource = new Uint8Array(N), owner = new Uint16Array(N);
 const changes = new Map();
-const influence = new Float32Array(N);
+const localInfluence = new Float32Array(N);
+const localDistance = new Uint16Array(N);
+const visitStamp = new Uint32Array(N);
+const district = new Uint32Array(N);
+const bordering = new Set();
+let districtSeats=[], visitId=0;
 const contact = new Map();
 const routeCache = new Map();
 const YEAR_TICKS = 125;
@@ -319,15 +517,27 @@ function position(lon,lat) {
   }
   return {x:Math.floor((lon+180)*W/360),y:Math.floor((90-lat)*H/180)};
 }
-function prepareProjection() {
-  const view=historicalScenarios[scenario]?.view;
-  projection=null;
-  if(!view || historicalScenarios[scenario].cold)return;
+function buildProjection(kind,width,height) {
+  const view=historicalScenarios[kind]?.view;
+  if(!view || historicalScenarios[kind].cold)return null;
   const [west,east,south,north]=view;
   const lon=(west+east)/2, lat=(south+north)/2;
   const cos=Math.cos(lat*Math.PI/180);
-  const scale=Math.min((W-12)/((east-west)*cos),(H-8)/(north-south));
-  projection={lon,lat,xScale:scale*cos,yScale:scale};
+  const scale=Math.min((width-12)/((east-west)*cos),(height-8)/(north-south));
+  return {lon,lat,xScale:scale*cos,yScale:scale};
+}
+
+function earthLandAt(lon,lat) {
+  const x=(lon+180)*MASK_W/360-.5, y=(90-lat)*MASK_H/180-.5;
+  const x0=Math.floor(x),y0=Math.floor(y),ax=x-x0,ay=y-y0;
+  return maskValue(x0,y0)*(1-ax)*(1-ay)+maskValue(x0+1,y0)*ax*(1-ay)+
+    maskValue(x0,y0+1)*(1-ax)*ay+maskValue(x0+1,y0+1)*ax*ay>=.5;
+}
+
+function maskValue(x,y) {
+  if(y<0||y>=MASK_H)return 0;
+  const i=y*MASK_W+(x+MASK_W)%MASK_W;
+  return (landMask.charCodeAt(i>>3)>>(7-(i&7)))&1;
 }
 function worldDate(value=year){
   const historic=historicalScenarios[scenario];
@@ -360,23 +570,18 @@ function noise(x,y,size,s) {
 }
 
 function generateTerrain() {
-  prepareProjection();
+  projection=buildProjection(scenario,W,H);
   routeCache.clear();
   terrain.fill(0); resource.fill(0);
   const projectedLon=projection ? Array.from({length:W},(_,x)=>projection.lon+(x+.5-W/2)/projection.xScale) : null;
   const projectedLat=projection ? Array.from({length:H},(_,y)=>projection.lat-(y+.5-H/2)/projection.yScale) : null;
   for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
-    const i=cell(x,y), lat=projectedLat?.[y]??(90-y/H*180), lon=projectedLon?.[x]??(x/W*360-180);
-    const n=noise(x,y,42,seed), local=noise(x,y,12,seed+5);
+    const i=cell(x,y), lat=projectedLat?.[y]??(90-(y+.5)/H*180), lon=projectedLon?.[x]??((x+.5)/W*360-180);
+    const n=noise(x,y,42*MAP_SCALE,seed), local=noise(x,y,12*MAP_SCALE,seed+5);
     if (scenario === 'random') {
       const edge=((x-W/2)/(W*.48))**4+((y-H/2)/(H*.48))**4;
       if(n*.70+local*.30 < .31+edge*.35) continue;
-    } else {
-      const gx=projection?Math.floor((lon+180)*W/360):x, gy=projection?Math.floor((90-lat)*H/180):y;
-      if(!inside(gx,gy))continue;
-      const k=cell(gx,gy);
-      if(!(landMask.charCodeAt(k>>3)&(128>>(k&7))))continue;
-    }
+    } else if(!earthLandAt(lon,lat))continue;
     const mountains = (lon>70 && lon<102 && lat>26 && lat<39)
                    || (lon>-80 && lon<-67 && lat>-49 && lat<6)
                    || (lon>-122 && lon<-104 && lat>31 && lat<60);
@@ -388,7 +593,7 @@ function generateTerrain() {
             : (arid && scenario !== 'random' && n>.25) || (scenario==='random' && local<.24) ? T.desert
             : n*.52+local*.48 > .49 ? T.forest : T.grass;
     terrain[i]=t;
-    if (hash(x,y,seed+2) < .018) {
+    if (hash(x,y,seed+2) < .011) {
       resource[i] = t===T.desert ? 2 : t===T.mountain ? 1 : local>.56 ? 3 : local>.39 ? 1 : 2;
     }
   }
@@ -443,6 +648,7 @@ function createNation(p,name=null,culture=0,lang=0) {
   const n={id:nextId++,name:name||names[i%names.length]+(i>=names.length?String(i+1):''),culture,lang,
     color:palettes[i%palettes.length],era:0,tech:0,food:48,gold:0,wood:35,iron:0,oil:0,uranium:0,
     approval:78,stability:82,capital:null,wars:{},pacts:{},bloc:"",books:[],faction:0,captures:0,built:0,cooldown:0,extinct:false};
+  setupResearch(n);
   nations.push(n);
   createTown(n,p,n.name+'初城');
   return n;
@@ -451,7 +657,7 @@ function createNation(p,name=null,culture=0,lang=0) {
 function resetWorld(kind) {
   scenario=kind; seed=kind==='random'?Math.floor(Math.random()*1e8):21723;
   year=1; ticks=0; nextId=1; weather=0; nuclearUses=0; contact.clear();
-  nations=[];cities=[];armies=[];logs=[]; effects=[];usedBooks=[]; changes.clear();
+  nations=[];cities=[];armies=[];logs=[]; effects=[];usedBooks=[]; districtSeats=[];district.fill(0); changes.clear();
   milestones={nation:0,settled:false,advanced:false,diplomacy:false};
   pending=null;inspected=null;possessed=null;
   generateTerrain();
@@ -484,7 +690,7 @@ function resetWorld(kind) {
   weather=rules.weather && rules.weatherMode!=='auto'?Number(rules.weatherMode):0;
   running=true; speed=1; setMode('browse'); toggleTray(false); tab='nation';
   $('side').hidden=compactLayout();
-  if(kind==='rise')focus({x:510,y:126},initialZoom());else fit();
+  if(kind==='rise')focus(position(11.25,42.75),initialZoom());else fit();
   updateRuleControls();
   updateHeader(); paintPanel(true);
 }
@@ -510,6 +716,12 @@ function spawnHistoricalWorld(data) {
     const n=createNation(p,name,culture,language);
     byKey.set(key,n);
     n.era=data.era;n.bloc=bloc;n.food=60+sites.length*11;n.gold=54+sites.length*9;
+    setupResearch(n);
+    if(scenario==='ww1' && key!=='sr')n.research.done.push('rail');
+    if(scenario==='coldwar'){
+      if(['us','ussr','uk','fr'].includes(key))n.research.done.push('reactor');
+      if(['us','ussr','uk'].includes(key))n.research.done.push('computing');
+    }
     n.iron=data.era*5;n.oil=data.era>=3?18:0;n.wood=50;
     capital(n).name=capitalName;
     for(const [i,[town,x,y,headcount]] of sites.entries()){
@@ -517,9 +729,11 @@ function spawnHistoricalWorld(data) {
       const c=i?(spot?createTown(n,spot,town):null):capital(n);
       if(!c)continue;
       c.pop=headcount;c.level=!i&&data.era>=2?3:2;c.domain=data.radius+(i?0:8);
+      districtSeats.push({id:c.id,key,x:c.x,y:c.y});
     }
   }
   selection=nations[0]?.id||null;
+  paintOpeningDistricts();
   record(data.intro,'era',capital(nations[0]));
   for(const [first,second,defend] of data.wars)war(byKey.get(first),byKey.get(second),defend!==false);
 }
@@ -532,26 +746,97 @@ function changeTile(x,y,t,r) {
 }
 
 function townRadius(c) {
-  return Math.min(29,8+c.level*3+Math.floor(c.pop/21)+nation(c.n).era);
+  return Math.round(MAP_SCALE*Math.min(29,8+c.level*3+Math.floor(c.pop/21)+nation(c.n).era));
 }
 
-function domainRadius(c){return Math.max(townRadius(c),(c.domain||0)+c.level*3);}
+function domainRadius(c){return townRadius(c);}
 
-function rebuildTerritory() {
-  owner.fill(0);
-  influence.fill(0);
-  for(const c of cities) {
-    const r=domainRadius(c);
-    for(let y=Math.max(0,c.y-r);y<=Math.min(H-1,c.y+r);y++){
-      for(let x=Math.max(0,c.x-r);x<=Math.min(W-1,c.x+r);x++){
-        const i=cell(x,y);
-        if(!isLand(terrain[i]))continue;
-        const weight=1-((x-c.x)**2+(y-c.y)**2)/(r*r);
-        if(weight>influence[i]){influence[i]=weight;owner[i]=c.n;}
+function paintOpeningDistricts() {
+  district.fill(0);
+  const shapes=openingBorders[scenario];
+  if(!shapes)return;
+  for(const [key,polygons] of Object.entries(shapes)){
+    const seats=districtSeats.filter(seat=>seat.key===key);
+    if(!seats.length)continue;
+    for(const polygon of polygons){
+      const ring=polygon.map(([lon,lat])=>position(lon,lat));
+      const yMin=Math.max(0,Math.min(...ring.map(p=>p.y)));
+      const yMax=Math.min(H-1,Math.max(...ring.map(p=>p.y)));
+      for(let y=yMin;y<=yMax;y++){
+        const intersections=[];
+        for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+          const a=ring[j],b=ring[i],py=y+.5;
+          if((a.y>py)===(b.y>py))continue;
+          intersections.push(a.x+(py-a.y)*(b.x-a.x)/(b.y-a.y));
+        }
+        intersections.sort((a,b)=>a-b);
+        for(let p=0;p+1<intersections.length;p+=2){
+          const left=Math.max(0,Math.ceil(intersections[p]-.5));
+          const right=Math.min(W-1,Math.floor(intersections[p+1]-.5));
+          for(let x=left;x<=right;x++){
+            const t=cell(x,y);
+            if(district[t])continue;
+            let chosen=seats[0],best=Infinity;
+            for(const seat of seats){
+              const cost=(seat.x-x)**2+(seat.y-y)**2;
+              if(cost<best){best=cost;chosen=seat;}
+            }
+            district[t]=chosen.id;
+          }
+        }
       }
     }
   }
-  for(const c of cities) owner[cell(c.x,c.y)]=c.n;
+  for(const seat of districtSeats)district[cell(seat.x,seat.y)]=seat.id;
+}
+
+function spreadLocalControl(c,activeDistrict) {
+  const radius=domainRadius(c), limit=radius*3;
+  const stamp=++visitId, center=cell(c.x,c.y);
+  const buckets=Array.from({length:limit+1},()=>[]);
+  buckets[0].push(center);visitStamp[center]=stamp;localDistance[center]=0;
+  for(let distance=0;distance<=limit;distance++){
+    for(const tile of buckets[distance]){
+      if(localDistance[tile]!==distance)continue;
+      const score=1-distance/(limit+1);
+      if(!activeDistrict[tile] && score>localInfluence[tile]){
+        localInfluence[tile]=score;
+        owner[tile]=c.n;
+      }
+      const y=Math.floor(tile/W),x=tile%W;
+      for(const [dx,dy] of landDirections){
+        const tx=x+dx, ty=y+dy;
+        if(!inside(tx,ty))continue;
+        const next=cell(tx,ty), t=terrain[next];
+        if(!isLand(t) || (activeDistrict[next] && activeDistrict[next]!==c.n))continue;
+        if(dx && dy && (!isLand(terrain[cell(tx,y)])||!isLand(terrain[cell(x,ty)])))continue;
+        const cost=distance+(dx&&dy?4:3)+(t===T.mountain?2:t===T.forest?1:0);
+        if(cost>limit || (visitStamp[next]===stamp && localDistance[next]<=cost))continue;
+        visitStamp[next]=stamp;localDistance[next]=cost;buckets[cost].push(next);
+      }
+    }
+  }
+}
+
+const landDirections=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
+const districtOwners=new Uint16Array(N);
+function rebuildTerritory() {
+  owner.fill(0);districtOwners.fill(0);localInfluence.fill(0);bordering.clear();
+  const citiesById=new Map(cities.map(c=>[c.id,c.n]));
+  if(districtSeats.length){
+    const forces=[];
+    for(const seat of districtSeats)forces[seat.id]=citiesById.get(seat.id)||0;
+    for(let i=0;i<N;i++)if(district[i] && isLand(terrain[i]))owner[i]=districtOwners[i]=forces[district[i]]||0;
+  }
+  for(const c of cities)if(isLand(terrain[cell(c.x,c.y)]))spreadLocalControl(c,districtOwners);
+  for(const c of cities)if(isLand(terrain[cell(c.x,c.y)]))owner[cell(c.x,c.y)]=c.n;
+  for(let i=0;i<N;i++){
+    const a=owner[i];
+    if(!a)continue;
+    const right=i%W<W-1?owner[i+1]:0, below=i+W<N?owner[i+W]:0;
+    if(right&&right!==a)bordering.add(a<right?a+'|'+right:right+'|'+a);
+    if(below&&below!==a)bordering.add(a<below?a+'|'+below:below+'|'+a);
+  }
   territoryDirty=false;mapDirty=true;
 }
 
@@ -561,12 +846,12 @@ function settle(n,p,automatic=false) {
   if(n.wood<18 || n.food<16)return '建城需要 18 木材和 16 粮食。';
   if(cities.some(c=>ds(c,p)<8**2))return '这里离现有城镇太近，往外再选一点。';
   const closest=towns(n.id).sort((a,b)=>ds(a,p)-ds(b,p))[0];
-  if(ds(closest,p)>26**2)return '边城须建在本国城镇 26 格以内。';
+  if(ds(closest,p)>(26*MAP_SCALE)**2)return '邊城須建在現有城鎮附近。';
   if(closest.pop<18)return '最近的城镇需要至少 18 名居民才能派出移民。';
   if(territoryDirty)rebuildTerritory();
   const taken=owner[cell(p.x,p.y)];
   if(taken && taken!==n.id)return '这里已经属于其他国家。';
-  if(!findRoute(closest,p,false,1600))return '到这里的陆路被山海隔开。';
+  if(!findRoute(closest,p,false,3000))return '到这里的陆路被山海隔开。';
   n.wood-=18;n.food-=16;n.built++;
   const c=createTown(n,p,n.name+(n.built===1?'边城':'新城'+n.built));
   c.pop=6;
@@ -578,8 +863,11 @@ function settle(n,p,automatic=false) {
 
 function advance(n,manual=false) {
   if(!n || n.era>=4)return;
+  if(manual){
+    for(const project of researchTree[n.era])if(!knows(n,project.id))n.research.done.push(project.id);
+    n.research.points=0;n.research.active=null;
+  }
   n.era++;
-  n.tech=manual?0:Math.max(0,n.tech-eraCost[n.era-1]);
   if(n.id===milestones.nation)milestones.advanced=true;
   const c=capital(n);
   territoryDirty=true;
@@ -596,7 +884,7 @@ function frontier(a,b,range=52) {
   pairs.sort((i,j)=>i.distance-j.distance);
   for(const {from,to,distance} of pairs.slice(0,3)){
     const key='land:'+Math.min(from.id,to.id)+'|'+Math.max(from.id,to.id);
-    if(!routeCache.has(key))routeCache.set(key,!!findRoute(from,to,false,2400));
+    if(!routeCache.has(key))routeCache.set(key,!!findRoute(from,to,false,5200));
     if(routeCache.get(key))return {from,to,distance};
   }
   return null;
@@ -709,11 +997,15 @@ function updateEconomy() {
     }).length;
     const climate=[1,1.18,.59,.71,.38][weather];
     const harvest=list.reduce((sum,c)=>sum+2.5+(2.5+Math.min(c.pop,60)*.29)*farms.get(c.id),0);
-    const foodIn=harvest*(n.culture===3?1.22:1)*(bookEffect(n,'food')?1.25:1)*climate;
+    const foodIn=harvest*(n.culture===3?1.22:1)*(bookEffect(n,'food')?1.25:1)*climate*
+      (knows(n,'farming')?1.18:1)*(knows(n,'ecology')?1.22:1);
     const netFood=foodIn+trade*3-total*.23-armies.filter(a=>a.n===n.id&&!a.returning).length*1.5;
     n.food=cap(n.food+netFood,0,350);
-    if(n.era>=1)n.gold=cap(n.gold+1+total*.075+list.length*1.6+trade*(bookEffect(n,'gold')?6:4)+(n.culture===2?2:0),0,500);
-    n.wood=cap(n.wood+list.reduce((s,c)=>s+(terrain[cell(c.x,c.y)]===T.forest?5:2.8),0),0,250);
+    if(n.era>=1){
+      const income=1+total*.075+list.length*1.6+trade*(bookEffect(n,'gold')?6:4)+(n.culture===2?2:0);
+      n.gold=cap(n.gold+income*(knows(n,'steam')?1.14:1)*(knows(n,'powergrid')?1.16:1)*(knows(n,'fusion')?1.22:1),0,500);
+    }
+    n.wood=cap(n.wood+list.reduce((s,c)=>s+(terrain[cell(c.x,c.y)]===T.forest?5:2.8),0)*(knows(n,'workshop')?1.25:1),0,250);
     const deposits=new Set(), found=[0,0,0,0];
     for(const c of list){
       const r=townRadius(c);
@@ -738,21 +1030,17 @@ function updateEconomy() {
       if(c.hp<100 && !armies.some(a=>a.target===c.id&&a.sieging&&!a.returning))c.hp=Math.min(100,c.hp+(wartime?4:11));
     }
     if(n.extinct)continue;
-    if(n.era>=1)n.iron=Math.min(150,n.iron+Math.min(3*list.length,found[1])*1.3);
-    if(n.era>=2)n.oil=Math.min(150,n.oil+Math.min(4*list.length,found[2]));
-    if(n.era>=3)n.uranium=Math.min(150,n.uranium+Math.min(4*list.length,found[3]));
+    const industry=(knows(n,'robotics')?1.35:1)*(knows(n,'reactor')?1.12:1);
+    if(knows(n,'bronze'))n.iron=Math.min(150,n.iron+Math.min(3*list.length,found[1])*1.3*industry*(knows(n,'workshop')?1.30:1));
+    if(knows(n,'steam'))n.oil=Math.min(150,n.oil+Math.min(4*list.length,found[2])*industry);
+    if(knows(n,'reactor'))n.uranium=Math.min(150,n.uranium+Math.min(4*list.length,found[3])*industry);
     n.approval=cap(n.approval+(n.food>18?3:n.food<2?-9:-1)+(trade?2:0)-Math.min(6,wartime*2)+(bookEffect(n,'approval')?1:0),0,100);
     n.stability=cap(n.stability+(n.approval>=55?2:n.approval<40?-4:0)-(wartime?1:0),0,100);
     if(year%8===0 && n.approval<55){
       n.faction=1-n.faction;
       record(n.name+'由'+(n.faction?'维新派':'民生派')+'主政。','info',capital(n));
     }
-    if(rules.progression && n.era<4){
-      const court=n.faction?1.18:1;
-      const gain=(1.8+list.length*.5+Math.min(total*.046,4)+(found[1]&&n.era>0?.75:0))*court*(n.culture===4?1.24:1)*(bookEffect(n,'tech')?1.2:1)*(n.food<2?.65:1);
-      n.tech+=gain;
-      if(n.tech>=eraCost[n.era])advance(n);
-    }
+    researchYear(n,list,trade,wartime);
     const seat=capital(n);
     if(year>=4 && (year+n.id)%5===0 && n.books.length<5){
       const available=books.filter(b=>b[2]<=n.era&&!usedBooks.includes(b[0]));
@@ -773,7 +1061,7 @@ function updateEconomy() {
       const donors=towns(n.id).filter(c=>c.pop>=22).sort((a,b)=>b.pop-a.pop);
       const choices=[];
       for(const donor of donors)for(let j=0;j<12;j++){
-        const angle=hash(j,donor.id,year)*Math.PI*2, radius=12+hash(j,year,seed)*11;
+        const angle=hash(j,donor.id,year)*Math.PI*2, radius=(12+hash(j,year,seed)*11)*MAP_SCALE;
         const p={x:Math.round(donor.x+radius*Math.cos(angle)),y:Math.round(donor.y+radius*Math.sin(angle))};
         if(inside(p.x,p.y) && isLand(terrain[cell(p.x,p.y)]))choices.push(p);
       }
@@ -799,8 +1087,8 @@ function updateDiplomacy() {
     if(sameBloc(a,b) || year<(historic?2:8) ||
         Object.keys(a.wars).length || Object.keys(b.wars).length)continue;
     if(historic?.cold && alliancesActive() && ['北約','華約'].includes(a.bloc) && ['北約','華約'].includes(b.bloc))continue;
-    const border=frontier(a,b,historic?112:32);
-    if(!border || Math.sqrt(border.distance)>domainRadius(border.from)+domainRadius(border.to)+3){
+    const border=frontier(a,b,historic?166:48);
+    if(!border || (!bordering.has(key) && Math.sqrt(border.distance)>domainRadius(border.from)+domainRadius(border.to)+4)){
       contact.delete(key);
       continue;
     }
@@ -819,7 +1107,7 @@ function updateDiplomacy() {
   }
 }
 const steps = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
-function findRoute(origin,target,sea=false,budget=12500) {
+function findRoute(origin,target,sea=false,budget=28000) {
   const start=cell(origin.x,origin.y), end=cell(target.x,target.y);
   if(start===end)return [{x:target.x,y:target.y}];
   const pass = (x,y) => inside(x,y) && (sea?terrain[cell(x,y)]<=T.shoal:isLand(terrain[cell(x,y)]));
@@ -881,11 +1169,11 @@ function ports(c) {
 }
 
 function missionRoute(from,to,era) {
-  const path=ds(from,to)<360**2?findRoute(from,to,false):null;
+  const path=ds(from,to)<540**2?findRoute(from,to,false):null;
   if(path)return {path,sea:false};
-  if(era<1 || ds(from,to)>390**2)return null;
+  if(era<1 || ds(from,to)>585**2)return null;
   for(const a of ports(from))for(const b of ports(to)){
-    const voyage=findRoute(a.water,b.water,true,8500);
+    const voyage=findRoute(a.water,b.water,true,18000);
     if(voyage){
       const departure=findRoute(from,a.land,false,240), landing=findRoute(b.land,to,false,240);
       if(departure&&landing)return {path:[...departure,a.water,...voyage,b.land,...landing],sea:true};
@@ -919,12 +1207,12 @@ function sendArmy(n,enemy) {
   n.food-=7;
   if(n.era>=1)n.gold-=6;
   territoryDirty=true;
-  const mech=n.era>=4 && n.uranium>=6, tank=n.era>=3 && n.oil>=6, steel=n.era>=1&&n.iron>=5;
+  const mech=knows(n,'orbital') && n.uranium>=6, tank=knows(n,'motor') && n.oil>=6, steel=knows(n,'bronze')&&n.iron>=5;
   if(mech)n.uranium-=6;else if(tank)n.oil-=6;
   if(steel)n.iron-=5;
   armies.push({id:nextId++,n:n.id,goal:enemy.id,target:to.id,origin:from.id,x:from.x,y:from.y,
     path:route.path,at:0,sea:route.sea,levy,maxHp:52+levy*4+n.era*14+(mech?27:tank?18:0),hp:52+levy*4+n.era*14+(mech?27:tank?18:0),power:9+levy*.65+n.era*3+(mech?6:tank?4:0)+(steel?2:0),
-    type:mech?'机甲':tank?'装甲部队':eraWeapons[n.era],cool:0,returning:false,sieging:false});
+    type:mech?'機甲':tank?'裝甲部隊':eraWeapons[Math.min(2,n.era)],cool:0,returning:false,sieging:false});
   record(n.name+'军队'+(route.sea?'从港口出航':'出发')+'，目标 '+to.name+'。','war',from);
   return true;
 }
@@ -954,6 +1242,8 @@ function revolt(n,c) {
   const temporary=capital(rebel);
   cities.splice(cities.indexOf(temporary),1);
   rebel.capital=c.id;rebel.era=n.era;c.n=rebel.id;
+  setupResearch(rebel);
+  rebel.research.done=[...n.research.done];
   rebel.food=Math.min(28,Math.floor(n.food/4));
   rebel.gold=Math.min(18,Math.floor(n.gold/4));
   rebel.wood=Math.min(18,Math.floor(n.wood/4));
@@ -1024,9 +1314,20 @@ function stepArmies() {
       a.path=path||[];a.at=0;continue;
     }
     const dx=next.x-a.x, dy=next.y-a.y, d=Math.hypot(dx,dy);
-    const pace=(a.sea?.34:.24)*(historicalScenarios[scenario]?3:1)*(weather===3?.77:1);
-    if(d<=pace){a.x=next.x;a.y=next.y;a.at++;}
-    else {a.x+=dx/d*pace;a.y+=dy/d*pace;}
+    const pace=(a.sea?.34:.24)*(historicalScenarios[scenario]?3:1)*MAP_SCALE*(weather===3?.77:1)*
+      (!a.sea&&knows(n,'rail')?1.25:1);
+    if(d<=pace){
+      a.x=next.x;a.y=next.y;a.at++;
+      const following=a.path[a.at];
+      if(following && (a.sea||isLand(terrain[cell(following.x,following.y)]))){
+        const vx=following.x-a.x,vy=following.y-a.y, gap=Math.hypot(vx,vy);
+        if(gap>0){
+          const ratio=Math.min(1,(pace-d)/gap);
+          a.x+=vx*ratio;a.y+=vy*ratio;
+          if(ratio===1)a.at++;
+        }
+      }
+    }else {a.x+=dx/d*pace;a.y+=dy/d*pace;}
   }
   armies=armies.filter(a=>a.hp>0);
 }
@@ -1084,11 +1385,11 @@ const colors=[[23,53,68],[37,83,94],[108,143,107],[67,105,89],[163,139,102],[119
 const colorRgb=palettes.map(s=>s.slice(1).match(/../g).map(v=>parseInt(v,16)));
 let camera={x:W/2,y:H/2,z:1};
 let vw=1,vh=1,dpr=1,frame=0,uiDirty=true,lastSide=0;
-const fitZoom=()=>Math.max(.2,Math.min(vw/(W+28),vh/(H+20)));
+const fitZoom=()=>Math.max(.01,Math.min(vw/(W+28),vh/(H+20)));
 const initialZoom=()=>cap(Math.min(vw,vh)/111,3.1,6.7);
 function focus(p,z=null) {
   if(!p)return;
-  camera.x=p.x;camera.y=p.y; if(z!==null)camera.z=cap(z,fitZoom()*.85,20);
+  camera.x=p.x;camera.y=p.y; if(z!==null)camera.z=cap(z,fitZoom(),24);
 }
 function fit(){focus({x:W/2,y:H/2},fitZoom());}
 function centerTown(c) {
@@ -1109,7 +1410,8 @@ function screen(x,y) {
 function world(x,y){return {x:camera.x+(x-vw/2)/camera.z,y:camera.y+(y-vh/2)/camera.z};}
 function zoomAt(x,y,z){
   const p=world(x,y);
-  camera.z=cap(z,fitZoom()*.85,20);
+  camera.z=cap(z,fitZoom(),24);
+  if(camera.z===fitZoom()){fit();return;}
   camera.x=cap(p.x-(x-vw/2)/camera.z,0,W);
   camera.y=cap(p.y-(y-vh/2)/camera.z,0,H);
 }
@@ -1130,12 +1432,20 @@ function redrawSurface(){
       r*=.62;g*=.67;b*=.68;
       if(res===1){r=240;g=239;b=217;}else if(res===2){r=245;g=193;b=100;}else if(res===3){r=118;g=237;b=165;}
     }
+    if(!k && isLand(t) && (layer==='political'||layer==='blocs')){
+      const gray=(r+g+b)/3;
+      r=(r+gray)*.46;g=(g+gray)*.46;b=(b+gray)*.46;
+    }
     if(k && ['political','blocs','culture','languages'].includes(layer)){
       const col=layer==='blocs'?(blocs.get(k.bloc)||[115,126,130]):
         layer==='political'?colorRgb[palettes.indexOf(k.color)]:colorRgb[(layer==='culture'?k.culture:k.lang)%colorRgb.length];
-      const edge=owner[i-1]!==k.id||owner[i+1]!==k.id||owner[i-W]!==k.id||owner[i+W]!==k.id;
-      const m=edge?.68:.38;
+      const left=x>0?owner[i-1]:0,right=x<W-1?owner[i+1]:0;
+      const above=y>0?owner[i-W]:0,below=y<H-1?owner[i+W]:0;
+      const edge=(left!==k.id||right!==k.id||above!==k.id||below!==k.id);
+      const international=(left&&left!==k.id)||(right&&right!==k.id)||(above&&above!==k.id)||(below&&below!==k.id);
+      const m=edge?.83:layer==='political'?.71:.59;
       r=r*(1-m)+col[0]*m;g=g*(1-m)+col[1]*m;b=b*(1-m)+col[2]*m;
+      if(international){r*=.57;g*=.57;b*=.57;}
     }
     const out=i*4;
     data[out]=r+shade;data[out+1]=g+shade;data[out+2]=b+shade;data[out+3]=255;
@@ -1231,11 +1541,11 @@ function draw(){
     ctx.fillStyle=weather===4?'#162a2080':'#cee9f227';ctx.fillRect(0,0,vw,vh);
   }
   if(++frame%5===0 && mini.offsetWidth){
-    miniCtx.drawImage(surface,0,0,192,96);
-    for(const n of nations)if(!n.extinct){const c=capital(n);miniCtx.fillStyle=n.color;miniCtx.fillRect(c.x/W*192-1,c.y/H*96-1,3,3);}
+    miniCtx.drawImage(surface,0,0,192,120);
+    for(const n of nations)if(!n.extinct){const c=capital(n);miniCtx.fillStyle=n.color;miniCtx.fillRect(c.x/W*192-1,c.y/H*120-1,3,3);}
     miniCtx.strokeStyle='#fff6db';miniCtx.lineWidth=1;
     const a=world(0,0), b=world(vw,vh);
-    miniCtx.strokeRect(a.x/W*192,a.y/H*96,(b.x-a.x)/W*192,(b.y-a.y)/H*96);
+    miniCtx.strokeRect(a.x/W*192,a.y/H*120,(b.x-a.x)/W*192,(b.y-a.y)/H*120);
   }
 }
 
@@ -1257,7 +1567,7 @@ const actionDescription={
   inspect:'点击地图上的城镇或居民查看资料',bless:'点击城镇或居民 · 回复生命并延长寿命',
 };
 const legends={
-  political:'拖动平移 · 双指缩放',blocs:'相同顏色是同盟 · 灰色為未結盟',terrain:'浅蓝浅海 · 绿林草原 · 灰色山地',
+  political:'實色為領土 · 深線為國界 · 灰地未分配',blocs:'相同顏色是同盟 · 灰色為未結盟',terrain:'浅蓝浅海 · 绿林草原 · 灰色山地',
   resources:'白铁矿 · 金色油田 · 绿铀矿',culture:'不同颜色代表文化传统',languages:'不同颜色代表语言分布'
 };
 let notification, saveNotice='', resetChoice=null;
@@ -1330,12 +1640,12 @@ function renderCountry(n){
   if(!n)return '<p class="detail">点击地图上的城市查看国家。也可用「建新聚落」建立国家。</p>';
   const p=pop(n), capitalTown=capital(n), enemies=Object.keys(n.wars).map(id=>nation(Number(id))?.name).filter(Boolean);
   const pacts=Object.keys(n.pacts).filter(id=>n.pacts[id]>=year).map(id=>{const other=nation(Number(id));return other ? other.name+(frontier(n,other,78) ? '（通商）' : '（停战）') : null;}).filter(Boolean);
-  const ticksToAdvance=n.era<4?Math.min(100,Math.round(n.tech/eraCost[n.era]*100)):100;
+
   const focusGoal=milestones.nation===n.id;
   const list=towns(n.id);
   return '<p class="eyebrow">'+(focusGoal?'开局文明':'国家资料')+'</p><h2 class="country-name">'+swatch(n)+html(n.name)+'</h2>'+
     '<p class="detail">'+(n.extinct?'已经灭亡':eraNames[n.era]+' · '+cultures[n.culture]+' · '+languages[n.lang])+'</p>'+
-    (n.extinct?'':'<progress aria-label="时代进度" value="'+ticksToAdvance+'" max="100"></progress><p class="detail">'+(n.era<4?'下一时代 '+eraNames[n.era+1]+' · '+ticksToAdvance+'%':'已达到最高时代')+'</p>')+
+    renderResearch(n)+
     '<div class="stats">'+stat('人口',p)+stat('粮食',fmt(n.food))+stat('木材',fmt(n.wood))+stat('金币',n.era===0?'尚无货币':fmt(n.gold))+stat('民心',n.approval+'%')+stat('稳定',n.stability+'%')+'</div>'+
     (n.extinct?'':'<div class="actions"><button class="primary" data-nact="settle">建边城</button><button data-nact="support">给予援助</button>'+
       (rules.diplomacy?'<button data-nact="peace">和平通商</button><button data-nact="war">指定交战</button>':'')+
@@ -1521,8 +1831,8 @@ function showMenu(){
 }
 function saveGame(){
   try{
-    const snapshot={v:1,scenario,seed,year,ticks,nextId,weather,nuclearUses,nations,cities,armies,logs,usedBooks,milestones,selection,
-      edits:Array.from(changes),contact:Array.from(contact),rules,camera,layer,speed,running};
+    const snapshot={v:2,scenario,seed,year,ticks,nextId,weather,nuclearUses,nations,cities,armies,logs,usedBooks,milestones,selection,
+      edits:Array.from(changes),contact:Array.from(contact),districtSeats,rules,camera,layer,speed,running};
     localStorage.setItem(saveKey,JSON.stringify(snapshot));
     $('saveInfo').textContent='已保存 · '+worldDate();$('load').disabled=false;
   }catch{
@@ -1531,19 +1841,69 @@ function saveGame(){
 }
 function loadGame(){
   const s=readSave();
-  if(s?.v!==1 || !Object.hasOwn(scenarioOptions,s.scenario)){$('saveInfo').textContent='无法读取此存档。';return;}
+  if(![1,2].includes(s?.v) || !Object.hasOwn(scenarioOptions,s.scenario)){$('saveInfo').textContent='无法读取此存档。';return;}
   finishPossess(); pending=null;inspected=null;effects=[];
   scenario=s.scenario;seed=s.seed;year=s.year;ticks=s.ticks;nextId=s.nextId;weather=s.weather;nuclearUses=s.nuclearUses;
   nations=s.nations;cities=s.cities;armies=s.armies;logs=s.logs;usedBooks=s.usedBooks;milestones=s.milestones;
+  for(const n of nations)if(!n.research)setupResearch(n,n.tech);
+  districtSeats=s.districtSeats||[];
   contact.clear();
   for(const [key,pressure] of s.contact||[])contact.set(key,pressure);
   selection=s.selection;speed=s.speed;running=s.running;
   rules={...defaultRules,...s.rules};
   updateRuleControls();
   generateTerrain();changes.clear();
-  for(const [i,[t,r]] of s.edits)changeTile(i%W,Math.floor(i/W),t,r);
+  if(s.v===1)migrateWorld(s);
+  else for(const [i,[t,r]] of s.edits)changeTile(i%W,Math.floor(i/W),t,r);
+  paintOpeningDistricts();
   focus(s.camera,s.camera.z);layer=s.layer;$('layer').value=layer;$('legend').textContent=legends[layer];
   clearAction();tab='nation';$('menu').close();updateHeader();paintPanel(true);notify('已載入 '+worldDate());
+}
+
+function migrateWorld(s) {
+  const previous=buildProjection(s.scenario,MASK_W,MASK_H);
+  const sx=previous?projection.xScale/previous.xScale:W/MASK_W;
+  const sy=previous?projection.yScale/previous.yScale:H/MASK_H;
+  const x0=W/2-MASK_W/2*sx, y0=H/2-MASK_H/2*sy;
+  const transformed=p=>({x:p.x*sx+x0,y:p.y*sy+y0});
+  const tilePoint=p=>{
+    const pos=transformed(p);
+    return {x:cap(Math.round(pos.x),0,W-1),y:cap(Math.round(pos.y),0,H-1)};
+  };
+  for(const [index,[t,r]] of s.edits){
+    const oldX=index%MASK_W,oldY=Math.floor(index/MASK_W);
+    const left=Math.ceil((oldX-.5)*sx+x0),right=Math.ceil((oldX+.5)*sx+x0);
+    const top=Math.ceil((oldY-.5)*sy+y0),bottom=Math.ceil((oldY+.5)*sy+y0);
+    for(let y=Math.max(0,top);y<Math.min(H,bottom);y++)for(let x=Math.max(0,left);x<Math.min(W,right);x++)changeTile(x,y,t,r);
+  }
+  for(const c of cities){
+    const pos=tilePoint(c), nearest=nearestLand(pos,Math.ceil(8*MAP_SCALE));
+    Object.assign(c,nearest||pos);
+  }
+  for(const army of armies){
+    Object.assign(army,transformed(army));
+    const {path,at}=army;
+    const scaled=[];
+    for(let i=0;i<path.length;i++){
+      if(i===at)army.at=scaled.length;
+      const to=tilePoint(path[i]),from=scaled[scaled.length-1];
+      const steps=from?Math.max(Math.abs(to.x-from.x),Math.abs(to.y-from.y)):1;
+      for(let j=1;j<=steps;j++)scaled.push(from?
+        {x:Math.round(from.x+(to.x-from.x)*j/steps),y:Math.round(from.y+(to.y-from.y)*j/steps)}:to);
+    }
+    army.path=scaled;
+    if(at>=path.length)army.at=scaled.length;
+  }
+  for(const log of logs)if(log.where)log.where=tilePoint(log.where);
+  Object.assign(s.camera,transformed(s.camera));
+  s.camera.z/=Math.sqrt(sx*sy);
+  for(const [key,,,,,sites] of historicalScenarios[scenario]?.factions||[]){
+    for(const [name,lon,lat] of sites){
+      const c=cities.find(candidate=>candidate.name===name);
+      const seat=c||nearestLand(position(lon,lat),25);
+      if(seat)districtSeats.push({id:c?.id??nextId++,key,x:seat.x,y:seat.y});
+    }
+  }
 }
 
 function bind(id,action){$(id).addEventListener('click',action);}
@@ -1611,6 +1971,7 @@ function setRule(rule,enabled) {
     contact.clear();
     record('世界書關閉外交。各國停止交戰並召回部隊。','info');
   }
+  if(rule==='progression'&&!enabled)for(const n of nations)n.research.rate=0;
   if(rule==='weather'){
     weather=!enabled?0:rules.weatherMode==='auto'?(nuclearUses>=3?4:0):Number(rules.weatherMode);
   }
@@ -1651,6 +2012,7 @@ $('content').addEventListener('click',e=>{
   if(d.atlas){atlasView=d.atlas;paintPanel(true);}
   if(d.nation)chooseNation(nation(Number(d.nation)),true);
   if(d.city)centerTown(city(Number(d.city)));
+  if(d.research&&n){selectResearch(n,d.research);paintPanel(true);}
   if(d.log!==undefined)centerTown(logs[Number(d.log)]?.where);
   if(d.nact&&n){
     if(d.nact==='support'){applySupport(n);return;}
@@ -1697,7 +2059,8 @@ map.addEventListener('pointermove',e=>{
     item.x=p.x;item.y=p.y;
     const now=pinch();
     if(before.d<2)return;
-    camera.z=cap(camera.z*now.d/before.d,fitZoom()*.85,20);
+    camera.z=cap(camera.z*now.d/before.d,fitZoom(),24);
+    if(camera.z===fitZoom()){fit();return;}
     camera.x=cap(anchor.x-(now.x-vw/2)/camera.z,0,W);
     camera.y=cap(anchor.y-(now.y-vh/2)/camera.z,0,H);
     return;
